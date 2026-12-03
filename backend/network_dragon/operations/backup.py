@@ -13,6 +13,20 @@ from network_dragon.persistence.db import engine_for, transaction
 from network_dragon.persistence.models import AuthSession, Outbox, Setting
 
 
+def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    """Hash a file in fixed-size chunks.
+
+    Reading the whole file at once needs memory equal to the database's size. At 280 MB that
+    exceeded the worker's 256 MiB limit, and the hash took over half an hour of swapping while
+    the worker's main loop, lease included, waited for it.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(chunk_size):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def copy(source, destination, failure, pages=-1):
     """Copy and verify a database, closing both connections; a failed copy is removed."""
     # sqlite3's own context manager only ends the transaction; it never closes.
@@ -37,7 +51,7 @@ def backup(config):
         "application": __version__,
         "schema": schema,
         "created_at": time.time(),
-        "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+        "sha256": sha256_file(destination),
         "config": config.model_dump(),
         "secrets": "Excluded; back up separately",
     }
@@ -81,7 +95,7 @@ def restore(source: Path, destination: Path):
     if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
         raise ValueError(f"Backup manifest {manifest_path} requires a valid SHA-256 checksum")
     try:
-        actual_checksum = hashlib.sha256(source.read_bytes()).hexdigest()
+        actual_checksum = sha256_file(source)
     except OSError as exc:
         raise ValueError(f"Cannot read backup database {source}") from exc
     if actual_checksum != checksum.lower():
