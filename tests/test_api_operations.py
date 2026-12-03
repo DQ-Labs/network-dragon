@@ -187,6 +187,32 @@ def test_backup_and_restore_close_connections_and_drop_bad_copies(
             connection.execute("SELECT 1")
 
 
+def test_backup_checksum_never_reads_whole_file(env, ingest_run, tmp_path, monkeypatch):
+    # A whole-file read needs memory equal to the database; at 280 MB that stalled the worker.
+    def refuse(self):
+        raise AssertionError(f"read_bytes() on {self}")
+
+    monkeypatch.setattr(backups.Path, "read_bytes", refuse)
+    ingest_run(xml())
+    destination = backup(env[1])
+    manifest = json.loads(destination.with_suffix(".json").read_text())
+    with open(destination, "rb") as handle:
+        assert manifest["sha256"] == backups.hashlib.sha256(handle.read()).hexdigest()
+    restore(destination, tmp_path / "restored.db")
+
+
+def test_sha256_file_matches_across_chunk_boundaries(tmp_path):
+    path = tmp_path / "data.bin"
+    data = bytes(range(256)) * 50
+    path.write_bytes(data)
+    expected = backups.hashlib.sha256(data).hexdigest()
+    for size in (1, 7, 256, len(data), len(data) + 1):
+        assert backups.sha256_file(path, chunk_size=size) == expected
+    empty = tmp_path / "empty.bin"
+    empty.write_bytes(b"")
+    assert backups.sha256_file(empty) == backups.hashlib.sha256(b"").hexdigest()
+
+
 @pytest.mark.parametrize(
     "manifest, message",
     [
