@@ -66,6 +66,15 @@ sudo ss -tlnp | grep -E ':(8000|8443)\b'              # must print nothing
 
 If Docker warns about memory limits, the containers still run but their `mem_limit` is ignored; that is the case on dragon, whose kernel runs with `cgroup_disable=memory`. To try enabling it, add `cgroup_enable=memory` to the single line in `/boot/firmware/cmdline.txt`, reboot, and check again.
 
+Refresh the apt package lists weekly. Raspberry Pi OS ships `apt-daily.timer` but no `APT::Periodic` setting, so without this the lists never refresh and "0 upgradable packages" in the weekly check-in is stale. This only runs `apt update`; it installs nothing:
+
+```sh
+echo 'APT::Periodic::Update-Package-Lists "7";' | sudo tee /etc/apt/apt.conf.d/20apt-update-weekly
+sudo systemctl enable --now apt-daily.timer   # already enabled on a stock install
+apt-config dump | grep Periodic               # must show Update-Package-Lists "7"
+sudo apt update                               # one manual refresh now; the timer takes over from here
+```
+
 ## 2. Pull the image
 
 The image is published by CI from `main` as `ghcr.io/dq-labs/network-dragon:sha-<commit>` and `:latest`, for linux/arm64 and linux/amd64. Pin a `sha-` tag:
