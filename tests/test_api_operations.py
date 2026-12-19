@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import time
+from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
@@ -147,6 +148,44 @@ def test_backup_restore_paused_and_history_consistent(env, ingest_run, tmp_path)
         assert s.get(Setting, "delivery_paused").value["paused"]
         assert s.scalar(select(Device))
     engine.dispose()
+
+
+def test_backup_finishes_while_another_connection_writes(env, ingest_run, monkeypatch):
+    # On dragon a manual backup crawled for minutes: each worker write restarted
+    # a step-wise copy from the first page. Here another connection writes
+    # after every copy step; a copy that restarts on writes never finishes.
+    ingest_run(xml())
+    writer = sqlite3.connect(env[1].database, timeout=5)
+    writer.execute("CREATE TABLE filler (data BLOB)")
+    # About 4 MB: far more pages than one 256-page step.
+    writer.executemany("INSERT INTO filler VALUES (?)", [(b"x" * 4000,)] * 1000)
+    writer.commit()
+    steps = []
+
+    class Connection(sqlite3.Connection):
+        def backup(self, target, *, progress=None, **kwargs):
+            def interfere(status, remaining, total):
+                steps.append(remaining)
+                if len(steps) > 20:
+                    raise RuntimeError("backup restarts whenever another connection writes")
+                writer.execute("INSERT INTO filler VALUES (?)", (b"y" * 100,))
+                writer.commit()
+
+            return super().backup(target, progress=interfere, **kwargs)
+
+    monkeypatch.setattr(
+        backups,
+        "sqlite3",
+        SimpleNamespace(connect=lambda *a, **k: sqlite3.connect(*a, factory=Connection, **k)),
+    )
+    try:
+        destination = backup(env[1])
+    finally:
+        writer.close()
+    assert steps and steps[-1] == 0
+    with closing(sqlite3.connect(destination)) as copy:
+        assert copy.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert copy.execute("SELECT count(*) FROM filler").fetchone()[0] == 1000
 
 
 @pytest.mark.parametrize("corrupt", ["", "backup", "restore"])

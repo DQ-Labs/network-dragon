@@ -27,12 +27,16 @@ def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def copy(source, destination, failure, pages=-1):
+def copy(source, destination, failure):
     """Copy and verify a database, closing both connections; a failed copy is removed."""
     # sqlite3's own context manager only ends the transaction; it never closes.
     try:
         with closing(source), closing(sqlite3.connect(destination)) as target:
-            source.backup(target, pages=pages)
+            # One step copies a single consistent snapshot. Copying in several steps
+            # restarts from the first page whenever another connection writes, so a
+            # backup taken while the worker runs could crawl or never finish. WAL
+            # lets writers carry on while this step reads.
+            source.backup(target, pages=-1)
             if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError(failure)
     except BaseException:
@@ -44,7 +48,7 @@ def backup(config):
     directory = Path(config.backup_directory)
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / f"dragon-{time.time_ns()}.db"
-    copy(sqlite3.connect(config.database), destination, "Backup integrity check failed", 256)
+    copy(sqlite3.connect(config.database), destination, "Backup integrity check failed")
     with closing(sqlite3.connect(destination)) as target:
         schema = target.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     manifest = {
