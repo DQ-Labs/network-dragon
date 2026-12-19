@@ -68,6 +68,21 @@ test('untrusted hostname is rendered as text', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'storage.lab' })).toBeVisible();
 });
 
+test('every looked-up hostname is listed and searchable', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/devices');
+  await page.getByRole('link', { name: /storage.lab/ }).click();
+  const list = page.getByRole('list', { name: 'Reported hostnames' });
+  await expect(list).toContainText('storage.local');
+  await expect(list).toContainText('mDNS');
+  await expect(list).toContainText('STORAGE');
+  await expect(list).toContainText('NetBIOS');
+  // Search matches a name that is not the primary hostname.
+  await page.goto('/devices?q=storage.local');
+  await expect(page.getByRole('link', { name: /storage.lab/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /compute-01.lab/ })).toHaveCount(0);
+});
+
 test('pagination follows the page size returned by the API', async ({ page }) => {
   await signIn(page);
   await page.route('**/api/v1/events?**', async route => {

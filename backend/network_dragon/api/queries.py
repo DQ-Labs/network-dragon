@@ -9,6 +9,7 @@ from network_dragon.persistence.models import (
     CurrentPort,
     Device,
     Event,
+    HostName,
     Job,
     Network,
     Run,
@@ -60,7 +61,13 @@ def device_query(q="", presence="", sort="ip", acknowledged=None, watched=None, 
                         Device.mac,
                         Device.vendor,
                     )
-                )
+                ),
+                # Any name a lookup source ever reported, not only the primary one.
+                Device.id.in_(
+                    select(HostName.device_id).where(
+                        HostName.name.icontains(q[:120], autoescape=True)
+                    )
+                ),
             )
         )
     if presence:
@@ -91,8 +98,18 @@ def enrich_devices(session, config, items):
             .group_by(CurrentPort.device_id)
         ).all()
     )
+    # Every looked-up name, so a client filtering its own copy finds them too.
+    known: dict[str, list[str]] = {}
+    for device_id, name in session.execute(
+        select(HostName.device_id, HostName.name)
+        .where(HostName.device_id.in_([item["id"] for item in items]))
+        .distinct()
+        .order_by(HostName.device_id, HostName.name)
+    ):
+        known.setdefault(device_id, []).append(name)
     now = time.time()
     for item in items:
+        item["known_names"] = known.get(item["id"], [])
         item["stale"] = (
             now - item["last_evidence"] > config.discovery_seconds * 3
             or health.get(item["network_id"]) != "healthy"
@@ -109,6 +126,15 @@ def device_detail(session, config, device):
             select(Address)
             .where(Address.device_id == device.id)
             .order_by(Address.first_seen.desc())
+        )
+    ]
+    result["hostnames"] = [
+        record(h)
+        for h in session.scalars(
+            select(HostName)
+            .where(HostName.device_id == device.id)
+            .order_by(HostName.last_seen.desc(), HostName.source, HostName.name)
+            .limit(50)
         )
     ]
     result["aliases"] = [

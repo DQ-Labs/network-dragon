@@ -33,6 +33,28 @@ class Config(BaseModel):
     retention_delivery_days: int = Field(default=90, ge=1, le=3650)
     backup_directory: str = "data/backups"
     timezone: str = "UTC"
+    # Hostname lookups after live discovery; they never decide presence or fail a scan.
+    hostname_lookup: bool = True
+    hostname_sources: list[str] = Field(default_factory=lambda: ["dns", "mdns", "netbios"])
+    # Empty means the first IPv4 nameserver in /etc/resolv.conf.
+    hostname_resolver: str = ""
+    hostname_refresh_seconds: int = Field(default=3600, ge=300, le=86400)
+
+    @field_validator("hostname_sources")
+    @classmethod
+    def validate_sources(cls, value):
+        from network_dragon.scanner.names import SOURCES
+
+        if any(item not in SOURCES for item in value):
+            raise ValueError(f"hostname_sources entries must be among {', '.join(SOURCES)}")
+        return [source for source in SOURCES if source in value]
+
+    @field_validator("hostname_resolver")
+    @classmethod
+    def validate_resolver(cls, value):
+        from ipaddress import IPv4Address
+
+        return str(IPv4Address(value)) if value else ""
 
     @field_validator("routine_ports")
     @classmethod

@@ -22,3 +22,8 @@ timezone = "America/New_York"
 retention_observations_days = 30
 retention_events_days = 365
 retention_delivery_days = 90
+# Hostname lookups for online devices after each live discovery (see docs/operations.md).
+hostname_lookup = true
+hostname_sources = ["dns", "mdns", "netbios"]
+hostname_resolver = ""            # Empty: the first IPv4 nameserver in /etc/resolv.conf.
+hostname_refresh_seconds = 3600   # Look each device up again at most this often.

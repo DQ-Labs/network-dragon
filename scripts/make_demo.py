@@ -11,7 +11,7 @@ from network_dragon.auth.service import set_password
 from network_dragon.config import Config
 from network_dragon.domain.ingest import ingest
 from network_dragon.persistence.db import engine_for, migrate, transaction
-from network_dragon.persistence.models import Device, Network
+from network_dragon.persistence.models import Device, HostName, Network
 from network_dragon.worker.queue import seed_profiles
 from sqlalchemy import select
 
@@ -71,6 +71,10 @@ def main():
         for i, device in enumerate(session.scalars(select(Device).order_by(Device.ip))):
             device.watched = i < 4
             device.acknowledged = i < 4
+            if device.hostname == 'storage.lab':
+                # What the worker's hostname lookups record, one row per source.
+                for source, name in [('dns', 'storage.lab'), ('mdns', 'storage.local'), ('netbios', 'STORAGE')]:
+                    session.add(HostName(device_id=device.id, source=source, name=name, first_seen=now - 60, last_seen=now - 60))
     engine.dispose()
     path = ROOT / '.tmp/browser.toml'
     path.write_text(f'database = "{db.as_posix()}"\nallow_http_local = true\nfrontend = "{(ROOT / "frontend/dist").as_posix()}"\n')

@@ -148,6 +148,8 @@ This step comes before enabling live scanning because adding the live network ne
 
 Addresses in `excluded_addresses` are passed to Nmap as `--exclude`, are never port-scanned, and are dropped from any evidence. On dragon that is the UniFi honeypot, 192.168.30.3, which answers ARP with the gateway's MAC and alerts on probes. One MAC answering for several addresses is treated as a conflict (it could be a spoofed MAC), unless that MAC is listed in `multihomed_macs`; a listed MAC is recorded as one device with several active addresses, and each address it gains is logged as an `identity.address_added` event. One address answered by several MACs is always a conflict.
 
+After each discovery the worker looks up hostnames for online devices (see [operations](operations.md)). On dragon `hostname_resolver` is the UniFi gateway, `192.168.30.1`, which answers reverse DNS for DHCP clients that report a hostname. On 2026-12-18 that was `dragon` and `herman`; static hosts such as the Proxmox nodes had none. mDNS (UDP 5353) and NetBIOS (UDP 137) queries go only to on-link VLAN 30 hosts that discovery just saw, never to excluded addresses. No firewall change is needed: DNS to the gateway is already allowed.
+
 Scanning stays in baseline review at first. Review devices and watch the ones that matter. Turn on `notifications` only after putting the Pushover credentials in the two secret files, restarting, and sending an explicit **Send test notification**.
 
 ## 7. Backups and upgrades

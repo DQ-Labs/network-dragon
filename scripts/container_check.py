@@ -119,7 +119,9 @@ def main(image, emulated=False):
         template.replace("live_scanning = false", "live_scanning = true")
         .replace('"192.168.30.0/24"', f'"{SUBNET}"')
         .replace('["eth0"]', f'["{IFACE}"]')
-        .replace("discovery_seconds = 120", "discovery_seconds = 30"),
+        .replace("discovery_seconds = 120", "discovery_seconds = 30")
+        # CI does not own dragon's resolver; use the runner's own.
+        .replace('hostname_resolver = "192.168.30.1"', 'hostname_resolver = ""'),
         encoding="utf-8",
     )
     for path in [work, secrets, *secrets.iterdir(), config]:

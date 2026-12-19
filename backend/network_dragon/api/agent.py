@@ -158,7 +158,7 @@ def agent_server(engine, config):
 
     @tool
     def get_device(device: str) -> str:
-        """Device detail with address history and current TCP ports. `device` is an id or IP."""
+        """Device detail: addresses, hostnames and current TCP ports. `device` is an id or IP."""
         with Session(engine) as session:
             item = device_detail(session, config, resolve(session, device))
             ports = session.scalars(
@@ -185,6 +185,16 @@ def agent_server(engine, config):
                         }
                         for a in item["addresses"]
                     ],
+                    "hostnames": [
+                        {
+                            "name": h["name"],
+                            "source": h["source"],
+                            "first_seen": iso(h["first_seen"]),
+                            "last_seen": iso(h["last_seen"]),
+                        }
+                        for h in item["hostnames"]
+                    ]
+                    or None,
                     "ports": [
                         {
                             "port": p.port,

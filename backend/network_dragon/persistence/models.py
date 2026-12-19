@@ -54,6 +54,20 @@ class Device(Base):
     mute_until: Mapped[float | None]
     episode: Mapped[str | None]
     last_notified: Mapped[float | None]
+    names_checked_at: Mapped[float | None]
+
+
+class HostName(Base):
+    """A name one lookup source reported for a device; a label, never identity evidence."""
+
+    __tablename__ = "device_hostnames"
+    __table_args__ = (UniqueConstraint("device_id", "source", "name"),)
+    id: Mapped[str] = mapped_column(primary_key=True, default=uid)
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
+    source: Mapped[str]
+    name: Mapped[str]
+    first_seen: Mapped[float]
+    last_seen: Mapped[float]
 
 
 class Address(Base):
