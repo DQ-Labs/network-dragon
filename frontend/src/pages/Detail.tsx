@@ -31,6 +31,7 @@ import {
   needsReview,
   Pager,
   Row,
+  hostnameSources,
 } from "../components/ui";
 import {
   Flags,
@@ -205,7 +206,22 @@ export function Detail({ id }: { id: string }) {
           <dl className="facts">
             <div>
               <dt>Hostname</dt>
-              <dd>{d.hostname || "Not reported"}</dd>
+              <dd>
+                {d.hostname || "Not reported"}
+                {d.hostnames?.length > 0 && (
+                  <ul className="hostname-list" aria-label="Reported hostnames">
+                    {d.hostnames.map((h: Row) => (
+                      <li key={h.id}>
+                        <span>{h.name}</span>
+                        <small>
+                          {hostnameSources[h.source] || h.source} ·{" "}
+                          <When at={h.last_seen} />
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
             </div>
             <div>
               <dt>IP address</dt>

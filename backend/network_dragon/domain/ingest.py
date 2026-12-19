@@ -293,6 +293,8 @@ def ingest(
                     {"before": device.ip, "after": host.ip},
                     config,
                 )
+                # A new address may answer to a new name; look it up again soon.
+                device.names_checked_at = None
             if host.hostname and device.hostname != host.hostname:
                 emit(
                     session,

@@ -1659,6 +1659,20 @@ tr.archived .device-name {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.hostname-list {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hostname-list li {
+  display: grid;
+}
+.hostname-list small {
+  font-size: 11px;
+  color: var(--muted);
+}
 @media (max-width: 650px) {
   .local-label {
     display: none;

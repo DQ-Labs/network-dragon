@@ -27,6 +27,13 @@ timezone = "America/New_York"
 retention_observations_days = 30
 retention_events_days = 365
 retention_delivery_days = 90
+# Hostname lookups after each discovery. VLAN 30's resolver is the UniFi gateway,
+# which answers reverse DNS for DHCP clients that report a hostname; mDNS and
+# NetBIOS ask each host directly, on-link. Excluded addresses are never asked.
+hostname_lookup = true
+hostname_sources = ["dns", "mdns", "netbios"]
+hostname_resolver = "192.168.30.1"
+hostname_refresh_seconds = 3600
 # Pushover credentials are never TOML keys. Compose sets PUSHOVER_TOKEN_FILE and
 # PUSHOVER_USER_FILE to files under /etc/network-dragon/secrets (mounted
 # read-only at /run/secrets/network-dragon); leave them empty until delivery.

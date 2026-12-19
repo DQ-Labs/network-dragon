@@ -162,6 +162,11 @@ const eventTitles: Record<string, string> = {
   "identity.merged": "Identity merged",
   "scanner.health": "Scanner health changed",
 };
+export const hostnameSources: Record<string, string> = {
+  dns: "Reverse DNS",
+  mdns: "mDNS",
+  netbios: "NetBIOS",
+};
 export const isQuiet = (type: string) =>
   type.startsWith("port") || type.startsWith("service");
 
@@ -184,6 +189,9 @@ export function eventSummary(e: Row): string {
     return [f.ip, f.mac].filter(Boolean).join(" · ") || "First observation";
   if (e.type === "scanner.health")
     return [f.state && sentence(f.state), f.reason].filter(Boolean).join(" · ");
+  if (e.type === "identity.hostname")
+    // Names are shown exactly as reported; sentence case would change them.
+    return `${f.before || "No name"} → ${f.after}${f.source ? ` · ${hostnameSources[f.source] || f.source}` : ""}`;
   if (typeof f.after === "string")
     return `${sentence(f.before || "unknown")} → ${sentence(f.after)}${f.misses ? ` after ${f.misses} missed scans` : ""}`;
   return f.reason || f.ip || "Observation recorded";

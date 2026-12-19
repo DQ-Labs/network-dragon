@@ -10,6 +10,7 @@ import {
   Badge,
   When,
   Row,
+  hostnameSources,
 } from "../components/ui";
 import { FinishBaseline } from "../components/Baseline";
 export function Settings() {
@@ -148,6 +149,16 @@ export function Settings() {
                 [
                   "Detailed evidence",
                   `${data.retention_observations_days} days`,
+                ],
+                [
+                  "Hostname lookups",
+                  data.hostname_lookup && data.hostname_sources?.length
+                    ? `${data.hostname_sources
+                        .map((s: string) => hostnameSources[s] || s)
+                        .join(
+                          ", ",
+                        )} · every ${Math.round(data.hostname_refresh_seconds / 60)} min`
+                    : "Off",
                 ],
                 ["Change history", `${data.retention_events_days} days`],
                 ["Delivery attempts", `${data.retention_delivery_days} days`],

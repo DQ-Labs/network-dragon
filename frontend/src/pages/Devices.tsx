@@ -80,7 +80,15 @@ export function Devices() {
   const matches = devices.filter(
     (d) =>
       !term ||
-      [label(d), d.hostname, d.ip, d.mac, d.vendor, d.notes].some((v) =>
+      [
+        label(d),
+        d.hostname,
+        ...(d.known_names || []),
+        d.ip,
+        d.mac,
+        d.vendor,
+        d.notes,
+      ].some((v) =>
         String(v || "")
           .toLowerCase()
           .includes(term),
