@@ -10,7 +10,7 @@ Hostname lookups run after each successful live discovery, for online devices th
 
 ## Backup and restore
 
-`network-dragon backup` uses SQLite's online backup API, checks integrity, and produces a timestamped `.db` plus JSON manifest with SHA-256, schema/application versions, and nonsecret configuration. It keeps seven generations. Protect this directory: backups include inventory and password hashes. Back up provider secret files separately under administrator control.
+`network-dragon backup` uses SQLite's online backup API in a single step, so it copies one consistent snapshot while web and worker keep writing (WAL lets them; a step-wise copy would restart on every write), checks integrity, and produces a timestamped `.db` plus JSON manifest with SHA-256, schema/application versions, and nonsecret configuration. It keeps seven generations. Protect this directory: backups include inventory and password hashes. Back up provider secret files separately under administrator control.
 
 `network-dragon restore PATH/dragon-TIMESTAMP.db NEW-DATABASE-PATH` verifies the manifest, refuses an existing destination, checks integrity, invalidates sessions, expires queued/running jobs, removes queued test requests, pauses delivery, and suppresses old unsent messages. Stop both services, review the restored file, point the private TOML at it, then start web before worker. Review all pending policy/state before resuming **future** delivery. Never copy only the live WAL database file.
 
